@@ -21,8 +21,9 @@ web/build/
 web/next-env.d.ts
 *.tsbuildinfo
 
-# Sorties JSON générées par l'ingestion (régénérables depuis data/raw/)
+# Sorties JSON générées par l'ingestion et les rapports d'évaluation
 data/processed/*.json
+ingestion/eval/reports/*.json
 
 # Logs et fichiers système
 *.log

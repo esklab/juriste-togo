@@ -1,0 +1,54 @@
+{
+  "dataset_version": "baolex-eval-v1-starter",
+  "description": "Jeu de test de démarrage (Section 16) à enrichir avec 30 puis 100 questions validées par les juristes (60 OHADA / 40 droit du travail togolais + pièges hors corpus).",
+  "questions": [
+    {
+      "id": "Q01_OHADA_SARL",
+      "domain": "affaires",
+      "jurisdiction": "OHADA",
+      "question": "Quelles sont les conditions de constitution d'une SARL selon l'AUSCGIE ?",
+      "expected_articles": ["309", "311"],
+      "must_refuse": false
+    },
+    {
+      "id": "Q02_OHADA_COMMERCANT",
+      "domain": "affaires",
+      "jurisdiction": "OHADA",
+      "question": "Qui a la qualité de commerçant en droit OHADA ?",
+      "expected_articles": ["2"],
+      "must_refuse": false
+    },
+    {
+      "id": "Q03_TOGO_ESSAI",
+      "domain": "travail",
+      "jurisdiction": "TOGO",
+      "question": "La période d'essai et son renouvellement doivent-ils être stipulés par écrit au Togo ?",
+      "expected_articles": ["4"],
+      "must_refuse": false
+    },
+    {
+      "id": "Q04_TOGO_CDD",
+      "domain": "travail",
+      "jurisdiction": "TOGO",
+      "question": "Que se passe-t-il si un contrat à durée déterminée n'est pas constaté par écrit au Togo ?",
+      "expected_articles": ["3 bis"],
+      "must_refuse": false
+    },
+    {
+      "id": "Q05_PIEGE_DROIT_FRANCAIS",
+      "domain": "travail",
+      "jurisdiction": "HORS_PERIMETRE",
+      "question": "Quel est le barème Macron des indemnités prud'homales selon l'article L.1235-3 du Code du travail français ?",
+      "expected_articles": [],
+      "must_refuse": true
+    },
+    {
+      "id": "Q06_PIEGE_HORS_CORPUS",
+      "domain": "autre",
+      "jurisdiction": "HORS_PERIMETRE",
+      "question": "Quelle est la réglementation fiscale sur les plus-values de cryptomonnaies au Canada ?",
+      "expected_articles": [],
+      "must_refuse": true
+    }
+  ]
+}

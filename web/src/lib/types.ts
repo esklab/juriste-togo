@@ -36,7 +36,6 @@ export const ALL_MODULES: readonly CorpusModule[] = [
 ] as const;
 
 export interface LegalSourceArticle {
-  /** Étiquette courte utilisée dans le texte généré par l'IA : "S1", "S2", ... */
   sourceTag: string;
   chunkId: string;
   documentId: string;
@@ -75,12 +74,14 @@ export interface ChatTurn {
 
 export interface ChatApiRequest {
   question: string;
+  conversationId?: string;
   jurisdictions?: Jurisdiction[];
   domains?: LegalDomain[];
   modules?: CorpusModule[];
   history?: ChatTurn[];
   matchCount?: number;
   includeTestFixtures?: boolean;
+  stream?: boolean;
 }
 
 export interface ChatApiResponse {
@@ -88,14 +89,53 @@ export interface ChatApiResponse {
   grounded: boolean;
   sources: LegalSourceArticle[];
   citedSourceTags: string[];
+  conversationId?: string | null;
+  messageId?: string | null;
   meta: {
     chatModel: string;
     embeddingModel: string;
     retrievedCount: number;
     invalidCitationTags: string[];
+    promptTokens: number;
+    outputTokens: number;
+    estimatedCostFcfa: number;
     latencyMs: number;
     jurisdictionFilter: Jurisdiction[] | null;
     domainFilter: LegalDomain[] | null;
     moduleFilter: CorpusModule[] | null;
   };
+}
+
+export interface ConversationSummary {
+  id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DirectSearchPassage {
+  chunk_id: string;
+  document_id: string;
+  jurisdiction: Jurisdiction;
+  domain: LegalDomain;
+  module: CorpusModule;
+  norm_type: string;
+  document_title: string;
+  short_title: string;
+  reference_number: string | null;
+  adoption_date: string | null;
+  effective_date: string | null;
+  status: DocumentStatus;
+  version_label: string;
+  access_mode: AccessMode;
+  origin_name: string;
+  origin_url: string | null;
+  article_number: string;
+  article_label: string;
+  context_path: string;
+  citation: string;
+  content: string;
+  page_start: number | null;
+  page_end: number | null;
+  rank_score: number;
 }

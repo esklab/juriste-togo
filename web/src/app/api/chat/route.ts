@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { runLegalRagPipeline } from "@/lib/rag";
+import { getOptionalAuthUser } from "@/lib/auth-user";
+import { createLegalRagStream, runLegalRagPipeline } from "@/lib/rag";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -15,6 +16,7 @@ const chatRequestSchema = z.object({
     .trim()
     .min(3, "Veuillez poser une question juridique d'au moins 3 caractères.")
     .max(2000, "La question ne doit pas dépasser 2 000 caractères."),
+  conversationId: z.string().uuid().optional(),
   jurisdictions: z.array(jurisdictionEnum).optional(),
   domains: z.array(domainEnum).optional(),
   modules: z.array(moduleEnum).optional(),
@@ -29,6 +31,7 @@ const chatRequestSchema = z.object({
     .optional(),
   matchCount: z.number().int().min(1).max(12).optional(),
   includeTestFixtures: z.boolean().optional(),
+  stream: z.boolean().optional(),
 });
 
 export async function POST(request: Request) {
@@ -46,7 +49,23 @@ export async function POST(request: Request) {
       );
     }
 
-    const result = await runLegalRagPipeline(parsed.data);
+    const user = await getOptionalAuthUser(request);
+
+    // Mode streaming temps réel (F2) par défaut si stream === true
+    if (parsed.data.stream) {
+      const stream = createLegalRagStream(parsed.data, user);
+      return new Response(stream, {
+        status: 200,
+        headers: {
+          "Content-Type": "application/x-ndjson; charset=utf-8",
+          "Cache-Control": "no-cache, no-transform",
+          "X-Accel-Buffering": "no",
+        },
+      });
+    }
+
+    // Mode JSON synchrone (pour intégrations et harnais d'évaluation Section 16)
+    const result = await runLegalRagPipeline(parsed.data, user);
     return NextResponse.json(result, { status: 200 });
   } catch (err) {
     const message =
