@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Assistant Juridique IA — Droit Togolais & Communautaire",
+  title: "Baolex — IA Juridique OHADA & Droit Togolais",
   description:
-    "Assistant juridique RAG sourcé exclusivement en droit togolais, OHADA, UEMOA et CEDEAO.",
+    "Plateforme d'aide à la recherche juridique sourcée exclusivement en droit OHADA et droit togolais, avec registre des sources et citations exactes.",
 };
 
 export default function RootLayout({

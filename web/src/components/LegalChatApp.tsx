@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   AlertCircle,
   BookOpen,
+  Info,
   Loader2,
   RotateCcw,
   Scale,
@@ -17,6 +18,7 @@ import {
   ALL_JURISDICTIONS,
   type ChatApiResponse,
   type Jurisdiction,
+  type LegalDomain,
 } from "@/lib/types";
 import { ChatMessageBubble, type UiChatMessage } from "./ChatMessageBubble";
 import { SourcesPanel } from "./SourcesPanel";
@@ -28,16 +30,23 @@ interface HealthState {
   hasGeminiKey?: boolean;
 }
 
+const DOMAIN_FILTERS: Array<{ id: LegalDomain | "all"; label: string }> = [
+  { id: "all", label: "Tous les domaines" },
+  { id: "affaires", label: "Droit des affaires (OHADA)" },
+  { id: "travail", label: "Droit du travail (Togo)" },
+];
+
 const STARTER_QUESTIONS = [
-  "Quelles sont les conditions de validité de la période d'essai dans le contrat de travail au Togo ?",
-  "Qui a la qualité de commerçant et quelles sont les obligations d'immatriculation au RCCM selon l'OHADA ?",
-  "Comment se prouve l'existence d'un contrat de travail en droit togolais ?",
-  "Quelles règles encadrent la rédaction par écrit d'un contrat à durée déterminée (CDD) au Togo ?",
+  "Quelles sont les conditions de constitution d'une SARL selon l'Acte uniforme OHADA (AUSCGIE) ?",
+  "Quelles sont les conditions de validité et de renouvellement de la période d'essai au Togo ?",
+  "Qui a la qualité de commerçant et quelles sont les obligations d'immatriculation au RCCM ?",
+  "Quelles règles encadrent la forme écrite et la durée d'un CDD dans le Code du travail togolais ?",
 ];
 
 export function LegalChatApp() {
   const [messages, setMessages] = useState<UiChatMessage[]>([]);
   const [input, setInput] = useState("");
+  const [selectedDomain, setSelectedDomain] = useState<LegalDomain | "all">("all");
   const [selectedJurisdictions, setSelectedJurisdictions] = useState<Jurisdiction[]>(
     []
   );
@@ -107,6 +116,7 @@ export function LegalChatApp() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           question: trimmed,
+          domains: selectedDomain === "all" ? undefined : [selectedDomain],
           jurisdictions:
             selectedJurisdictions.length > 0 ? selectedJurisdictions : undefined,
           history: historyPayload,
@@ -115,7 +125,7 @@ export function LegalChatApp() {
 
       const data = await response.json();
       if (!response.ok) {
-        throw new Error(data.error || "Erreur lors de l'appel à l'assistant.");
+        throw new Error(data.error || "Erreur lors de l'appel à Baolex.");
       }
 
       const ragData = data as ChatApiResponse;
@@ -131,12 +141,14 @@ export function LegalChatApp() {
 
       setMessages((prev) => [...prev, assistantMsg]);
       setSelectedMessageId(assistantMsg.id);
-      setActiveSourceTag(ragData.citedSourceTags[0] ?? ragData.sources[0]?.sourceTag ?? null);
+      setActiveSourceTag(
+        ragData.citedSourceTags[0] ?? ragData.sources[0]?.sourceTag ?? null
+      );
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : "Impossible de contacter l'API juridique."
+          : "Impossible de contacter l'API Baolex."
       );
     } finally {
       setIsLoading(false);
@@ -152,18 +164,33 @@ export function LegalChatApp() {
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-slate-100">
-      {/* Barre supérieure institutionnelle */}
+      {/* F10 — Bandeau permanent d'avertissement juridique */}
+      <div className="flex shrink-0 items-center justify-center gap-2 bg-slate-900 px-4 py-1.5 text-center text-[11px] text-slate-200">
+        <Info className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+        <span>
+          <strong>Baolex</strong> est un outil d&apos;aide à la recherche juridique
+          (OHADA &amp; droit togolais) fondé sur un corpus contrôlé — il ne
+          remplace pas un avocat.
+        </span>
+      </div>
+
+      {/* Barre supérieure Baolex */}
       <header className="flex shrink-0 items-center justify-between border-b border-slate-200 bg-white px-4 py-3 sm:px-6">
         <div className="flex items-center gap-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-800 text-white shadow-sm">
             <Scale className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="text-sm font-bold tracking-tight text-slate-900 sm:text-base">
-              Juriste Togo IA
-            </h1>
+            <div className="flex items-center gap-2">
+              <h1 className="text-sm font-bold tracking-tight text-slate-900 sm:text-base">
+                Baolex
+              </h1>
+              <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800">
+                MVP v1.0
+              </span>
+            </div>
             <p className="text-[11px] text-slate-500">
-              Droit togolais &amp; communautaire (OHADA · UEMOA · CEDEAO)
+              IA juridique sourcée · OHADA &amp; Droit togolais
             </p>
           </div>
         </div>
@@ -176,7 +203,7 @@ export function LegalChatApp() {
                   ? "border-emerald-200 bg-emerald-50 text-emerald-800"
                   : "border-amber-200 bg-amber-50 text-amber-800"
               }`}
-              title="État du corpus vectoriel Supabase"
+              title="État du corpus vectoriel Baolex"
             >
               <span
                 className={`h-2 w-2 rounded-full ${
@@ -184,7 +211,7 @@ export function LegalChatApp() {
                 }`}
               />
               {health.supabaseConnected
-                ? `${health.indexedArticles ?? 0} articles indexés`
+                ? `${health.indexedArticles ?? 0} passages actifs`
                 : "Base hors ligne"}
             </div>
           )}
@@ -219,43 +246,47 @@ export function LegalChatApp() {
         </div>
       </header>
 
-      {/* Corps principal en 2 colonnes (Chat + Panneau de citations) */}
-      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[1fr_420px]">
-        {/* Colonne gauche : Filtres + Fil de chat + Zone de saisie */}
+      {/* Corps principal en 2 colonnes */}
+      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[1fr_430px]">
         <section className="flex min-h-0 flex-col bg-slate-50">
-          {/* Barre de filtres par ordre juridique */}
-          <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white/80 px-4 py-2.5 sm:px-6">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              Périmètre :
-            </span>
-            <button
-              type="button"
-              onClick={() => setSelectedJurisdictions([])}
-              className={`rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
-                selectedJurisdictions.length === 0
-                  ? "bg-slate-900 text-white"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-              }`}
-            >
-              Tous
-            </button>
-            {ALL_JURISDICTIONS.map((jur) => {
-              const active = selectedJurisdictions.includes(jur);
-              return (
+          {/* Filtres par domaine MVP (OHADA / Travail) + juridiction */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white/85 px-4 py-2.5 sm:px-6">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {DOMAIN_FILTERS.map((d) => (
                 <button
-                  key={jur}
+                  key={d.id}
                   type="button"
-                  onClick={() => toggleJurisdiction(jur)}
+                  onClick={() => setSelectedDomain(d.id)}
                   className={`rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
-                    active
-                      ? "bg-emerald-700 text-white"
+                    selectedDomain === d.id
+                      ? "bg-slate-900 text-white"
                       : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                   }`}
                 >
-                  {jur}
+                  {d.label}
                 </button>
-              );
-            })}
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1">
+              {ALL_JURISDICTIONS.map((jur) => {
+                const active = selectedJurisdictions.includes(jur);
+                return (
+                  <button
+                    key={jur}
+                    type="button"
+                    onClick={() => toggleJurisdiction(jur)}
+                    className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors ${
+                      active
+                        ? "bg-emerald-700 text-white"
+                        : "bg-slate-100 text-slate-500 hover:bg-slate-200"
+                    }`}
+                  >
+                    {jur}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Fil de conversation */}
@@ -265,16 +296,17 @@ export function LegalChatApp() {
                 <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
                   <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800">
                     <Sparkles className="h-3.5 w-3.5" />
-                    RAG juridique strictement sourcé &amp; anti-hallucination
+                    Corpus contrôlé &amp; Registre des sources vérifié
                   </div>
                   <h2 className="mt-4 text-xl font-semibold text-slate-900">
-                    Posez une question sur le droit applicable au Togo
+                    Interrogez le droit OHADA et le droit du travail togolais
                   </h2>
                   <p className="mt-2 text-sm leading-relaxed text-slate-600">
-                    Chaque réponse s&apos;appuie exclusivement sur les articles
-                    officiels indexés (droit national togolais, Actes uniformes
-                    OHADA, textes UEMOA et CEDEAO). Les sources exactes s&apos;affichent
-                    automatiquement dans le panneau latéral.
+                    Baolex répond exclusivement à partir des textes officiels
+                    enregistrés dans son corpus (Actes uniformes OHADA révisés,
+                    Code du travail togolais et convention collective), avec
+                    statut juridique et citations exactes. Sans passage pertinent,
+                    Baolex refuse d&apos;inventer.
                   </p>
 
                   <div className="mt-6 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -314,7 +346,8 @@ export function LegalChatApp() {
                 <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 text-sm text-slate-600 shadow-sm">
                   <Loader2 className="h-4 w-4 animate-spin text-emerald-700" />
                   <span>
-                    Recherche hybride dans les codes et rédaction sourcée en cours…
+                    Recherche hybride dans le corpus Baolex et vérification des
+                    citations…
                   </span>
                 </div>
               )}
@@ -345,7 +378,7 @@ export function LegalChatApp() {
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   onKeyDown={handleKeyDown}
-                  placeholder="Ex. : Quelle est la durée du préavis de licenciement au Togo ou comment créer une SARL OHADA ?"
+                  placeholder="Posez une question en français sur un Acte uniforme OHADA ou le Code du travail togolais…"
                   className="max-h-36 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
                   disabled={isLoading}
                 />
@@ -359,18 +392,14 @@ export function LegalChatApp() {
                   ) : (
                     <Send className="h-4 w-4" />
                   )}
-                  <span className="hidden sm:inline">Analyser</span>
+                  <span className="hidden sm:inline">Rechercher</span>
                 </button>
               </div>
-              <p className="mt-2 text-center text-[11px] text-slate-400">
-                Information juridique documentée à partir du corpus indexé — ne
-                remplace pas un avocat au Barreau du Togo.
-              </p>
             </form>
           </div>
         </section>
 
-        {/* Colonne droite (Desktop) : Panneau latéral de citations */}
+        {/* Panneau latéral droit des sources */}
         <div className="hidden min-h-0 lg:block">
           <SourcesPanel
             sources={activeAssistantMessage?.sources ?? []}
@@ -381,7 +410,7 @@ export function LegalChatApp() {
         </div>
       </div>
 
-      {/* Tiroir mobile pour les sources */}
+      {/* Tiroir mobile */}
       {mobileSourcesOpen && (
         <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40 lg:hidden">
           <div className="relative flex h-full w-full max-w-md flex-col bg-white shadow-xl">

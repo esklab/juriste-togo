@@ -6,6 +6,8 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const jurisdictionEnum = z.enum(["TOGO", "OHADA", "UEMOA", "CEDEAO"]);
+const domainEnum = z.enum(["affaires", "travail", "autre"]);
+const moduleEnum = z.enum(["legislation", "jurisprudence"]);
 
 const chatRequestSchema = z.object({
   question: z
@@ -14,6 +16,8 @@ const chatRequestSchema = z.object({
     .min(3, "Veuillez poser une question juridique d'au moins 3 caractères.")
     .max(2000, "La question ne doit pas dépasser 2 000 caractères."),
   jurisdictions: z.array(jurisdictionEnum).optional(),
+  domains: z.array(domainEnum).optional(),
+  modules: z.array(moduleEnum).optional(),
   history: z
     .array(
       z.object({
@@ -43,7 +47,6 @@ export async function POST(request: Request) {
     }
 
     const result = await runLegalRagPipeline(parsed.data);
-
     return NextResponse.json(result, { status: 200 });
   } catch (err) {
     const message =
