@@ -1,0 +1,16 @@
+# Extraction PDF / texte juridique
+pypdf>=5.0.0
+pymupdf>=1.25.0
+
+# Validation et structuration des schémas d'articles (JSON strict)
+pydantic>=2.10.0
+
+# SDK officiel Google GenAI (embeddings + génération)
+google-genai>=1.0.0
+
+# Client Supabase (stockage et indexation pgvector)
+supabase>=2.10.0
+
+# Utilitaires
+python-dotenv>=1.0.1
+tqdm>=4.67.0

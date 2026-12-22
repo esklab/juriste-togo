@@ -1,0 +1,33 @@
+# Variables d'environnement et secrets (ne JAMAIS commiter)
+.env
+.env.local
+.env.*.local
+
+# Python / Pipeline d'ingestion
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+
+# Next.js / Frontend
+web/node_modules/
+web/.next/
+web/out/
+web/build/
+web/next-env.d.ts
+*.tsbuildinfo
+
+# Sorties JSON générées par l'ingestion (régénérables depuis data/raw/)
+data/processed/*.json
+
+# Logs et fichiers système
+*.log
+.DS_Store
+Thumbs.db
+
+# Optionnel : conserver les dossiers vides grâce aux .gitkeep
+!.gitkeep

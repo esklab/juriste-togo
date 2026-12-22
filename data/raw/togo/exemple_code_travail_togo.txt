@@ -1,0 +1,40 @@
+Journal Officiel de la République Togolaise — FICHIER DE TEST TECHNIQUE DU PARSEUR
+(Remplacez ce fichier par les PDF officiels publiés au Journal Officiel du Togo avant la mise en production)
+
+TITRE PREMIER
+DISPOSITIONS GÉNÉRALES
+
+CHAPITRE I
+DU CHAMP D'APPLICATION
+
+Article premier : Le présent texte constitue un jeu de test technique destiné à valider l'extraction
+structurée par article pour le droit togolais. Il permet de vérifier la reconnaissance de
+l'expression « Article premier » et la normalisation en « 1er ».
+
+Article 2 : Les références internes, telles que celles renvoyant à l'article premier ou à l'article 3
+ci-après, ne doivent jamais déclencher de faux découpage lorsqu'elles apparaissent au milieu d'une
+phrase.
+
+Page 1
+
+TITRE II : DU CONTRAT DE TRAVAIL
+
+CHAPITRE I : DE LA FORMATION ET DE LA PREUVE DU CONTRAT
+
+SECTION 1 : DISPOSITIONS COMMUNES
+
+Article 3.- Le contrat de travail est conclu librement et constaté dans les formes qu'il convient
+aux parties contractantes d'adopter, sous réserve des dispositions légales impératives.
+
+La preuve de son existence peut être rapportée par tous moyens, conformément aux règles applicables
+en matière sociale.
+
+Article 3 bis : Lorsque le contrat est conclu pour une durée déterminée, il doit être constaté par
+écrit. À défaut d'écrit, il est présumé conclu pour une durée indéterminée.
+
+- 2 -
+
+SECTION 2 : DE LA PÉRIODE D'ESSAI
+
+Article 4. Toute période d'essai, y compris son renouvellement éventuel, doit être expressément
+stipulée par écrit dans le contrat de travail pour être opposable au travailleur.

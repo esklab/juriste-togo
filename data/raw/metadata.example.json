@@ -1,0 +1,24 @@
+{
+  "togo/exemple_code_travail_togo.txt": {
+    "document_id": "togo__exemple-code-travail-test",
+    "title": "[EXEMPLE TEST] Extrait structuré de démonstration — Code du travail togolais",
+    "short_title": "Exemple Code du travail (Togo)",
+    "jurisdiction": "TOGO",
+    "norm_type": "Loi / Code national (jeu de test)",
+    "hierarchy_rank": 2,
+    "reference_number": "TEST-TOGO-001",
+    "adoption_date": "2021-06-18",
+    "is_test_fixture": true
+  },
+  "ohada/exemple_acte_uniforme_ohada.txt": {
+    "document_id": "ohada__exemple-audcg-test",
+    "title": "[EXEMPLE TEST] Extrait structuré de démonstration — Acte uniforme OHADA",
+    "short_title": "Exemple Acte uniforme OHADA",
+    "jurisdiction": "OHADA",
+    "norm_type": "Acte uniforme OHADA (jeu de test)",
+    "hierarchy_rank": 1,
+    "reference_number": "TEST-OHADA-001",
+    "adoption_date": "2010-12-15",
+    "is_test_fixture": true
+  }
+}

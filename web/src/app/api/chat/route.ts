@@ -1,0 +1,62 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { runLegalRagPipeline } from "@/lib/rag";
+
+export const runtime = "nodejs";
+export const maxDuration = 60;
+
+const jurisdictionEnum = z.enum(["TOGO", "OHADA", "UEMOA", "CEDEAO"]);
+
+const chatRequestSchema = z.object({
+  question: z
+    .string()
+    .trim()
+    .min(3, "Veuillez poser une question juridique d'au moins 3 caractères.")
+    .max(2000, "La question ne doit pas dépasser 2 000 caractères."),
+  jurisdictions: z.array(jurisdictionEnum).optional(),
+  history: z
+    .array(
+      z.object({
+        role: z.enum(["user", "assistant"]),
+        content: z.string().trim().min(1).max(4000),
+      })
+    )
+    .max(12)
+    .optional(),
+  matchCount: z.number().int().min(1).max(12).optional(),
+  includeTestFixtures: z.boolean().optional(),
+});
+
+export async function POST(request: Request) {
+  try {
+    const rawBody: unknown = await request.json();
+    const parsed = chatRequestSchema.safeParse(rawBody);
+
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          error: "Requête invalide.",
+          details: parsed.error.flatten().fieldErrors,
+        },
+        { status: 400 }
+      );
+    }
+
+    const result = await runLegalRagPipeline(parsed.data);
+
+    return NextResponse.json(result, { status: 200 });
+  } catch (err) {
+    const message =
+      err instanceof Error
+        ? err.message
+        : "Une erreur interne est survenue lors du traitement de la question.";
+
+    const isConfigError =
+      message.includes("GEMINI_API_KEY") || message.includes("Configuration Supabase");
+
+    return NextResponse.json(
+      { error: message },
+      { status: isConfigError ? 503 : 500 }
+    );
+  }
+}
