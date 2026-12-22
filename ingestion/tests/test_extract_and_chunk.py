@@ -59,6 +59,33 @@ Article 3 bis.- Règle spécifique.
         for part in parts:
             self.assertLessEqual(len(part), 500)
 
+    def test_togolese_pdf_variants_compact_art_and_hierarchy(self) -> None:
+        sample = """
+18 juin 2021   JOURNAL OFFICIEL DE LA RÉPUBLIQUE TOGOLAISE   4
+www.droit-afrique.com
+Code foncier et domanial 12
+
+TITRE I : DES DISPOSITIONS GÉNÉRALES
+SOUS-TITRE I : DU RÉGIME FONCIER
+CHAPITRE 1er : DE LA PROPRIÉTÉ
+SECTION 1ère : DES PRINCIPES
+PARAGRAPHE 1 : DE L'IMMATRICULATION
+
+Art.1.- Le présent code détermine les règles applicables au domaine foncier.
+Art.2.-Deuxième règle sans espace après le tiret.
+"""
+        articles = parse_articles([RawPage(page_number=4, text=sample)])
+        self.assertEqual(len(articles), 2)
+        self.assertEqual(articles[0].article_number, "1")
+        self.assertEqual(
+            articles[0].context.breadcrumb(),
+            "TITRE I : DES DISPOSITIONS GÉNÉRALES > SOUS-TITRE I : DU RÉGIME FONCIER > "
+            "CHAPITRE 1er : DE LA PROPRIÉTÉ > SECTION 1ère : DES PRINCIPES > "
+            "PARAGRAPHE 1 : DE L'IMMATRICULATION",
+        )
+        self.assertEqual(articles[1].article_number, "2")
+        self.assertEqual(articles[1].content, "Deuxième règle sans espace après le tiret.")
+
     def test_sample_fixtures_end_to_end(self) -> None:
         project_root = Path(__file__).resolve().parents[2]
         raw_dir = project_root / "data" / "raw"

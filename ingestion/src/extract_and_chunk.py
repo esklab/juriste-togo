@@ -21,6 +21,7 @@ from src.models import (
     Jurisdiction,
     LegalArticleChunk,
     ProcessedDocument,
+    SourcesRegisterRecord,
     StructuralContext,
 )
 
@@ -32,33 +33,45 @@ from src.models import (
 HEADING_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("livre", re.compile(r"^(LIVRE\s+(?:PREMIER|[IVXLCDM]+|\d+)\b.*)$", re.IGNORECASE)),
     ("partie", re.compile(r"^((?:PREMI[ÈE]RE|DEUXI[ÈE]ME|TROISI[ÈE]ME|QUATRI[ÈE]ME)?\s*PARTIE\b.*)$", re.IGNORECASE)),
+    ("sous_titre", re.compile(r"^(SOUS[-\u2010]TITRE\s+(?:PREMIER|UNIQUE|[IVXLCDM]+|\d+)\b.*)$", re.IGNORECASE)),
     ("titre", re.compile(r"^(TITRE\s+(?:PREMIER|PR[ÉE]LIMINAIRE|[IVXLCDM]+|\d+)\b.*)$", re.IGNORECASE)),
-    ("chapitre", re.compile(r"^(CHAPITRE\s+(?:PREMIER|UNIQUE|[IVXLCDM]+|\d+)\b.*)$", re.IGNORECASE)),
-    ("sous_section", re.compile(r"^(SOUS-SECTION\s+(?:PREMI[ÈE]RE|UNIQUE|[IVXLCDM]+|\d+)\b.*)$", re.IGNORECASE)),
-    ("section", re.compile(r"^(SECTION\s+(?:PREMI[ÈE]RE|UNIQUE|[IVXLCDM]+|\d+)\b.*)$", re.IGNORECASE)),
+    ("chapitre", re.compile(r"^(CHAPITRE\s+(?:PREMIER|UNIQUE|1ER|[IVXLCDM]+|\d+)\b.*)$", re.IGNORECASE)),
+    ("sous_section", re.compile(r"^(SOUS[-\u2010]SECTION\s+(?:PREMI[ÈE]RE|UNIQUE|1[ÈE]RE|[IVXLCDM]+|\d+)\b.*)$", re.IGNORECASE)),
+    ("section", re.compile(r"^(SECTION\s+(?:PREMI[ÈE]RE|UNIQUE|1[ÈE]RE|[IVXLCDM]+|\d+)\b.*)$", re.IGNORECASE)),
+    ("paragraphe", re.compile(r"^(PARAGRAPHE\s+(?:PREMIER|UNIQUE|[IVXLCDM]+|\d+)\b.*)$", re.IGNORECASE)),
 ]
 
 # Ordre de réinitialisation : lorsqu'un niveau supérieur change, les niveaux inférieurs sont vidés
-HIERARCHY_ORDER = ["livre", "partie", "titre", "chapitre", "section", "sous_section"]
+HIERARCHY_ORDER = [
+    "livre",
+    "partie",
+    "titre",
+    "sous_titre",
+    "chapitre",
+    "section",
+    "sous_section",
+    "paragraphe",
+]
 
 # Détection d'un début d'article en début de ligne :
 # Couvre : "Article premier", "Article 1er", "Article 12", "Article 12 bis",
-#          "Article 12-1", "Article L. 122-1", "Art. 5 :", "ARTICLE 10.-"
+#          "Article 12-1", "Article L. 122-1", "Art. 5 :", "Art.1.-", "ARTICLE 10.-"
 ARTICLE_HEADER_RE = re.compile(
-    r"^(?P<prefix>Article|ARTICLE|Art\.)\s+"
+    r"^(?P<prefix>(?:Article|ARTICLE)\s+|Art\.\s*)"
     r"(?P<number>"
     r"premier|PREMIER|"
     r"(?:[LRD]\.?\s*)?\d+(?:er|ère|eme|ème)?(?:[-.]\d+)*(?:\s*(?:bis|ter|quater|quinquies|sexies|septies|octies|nonies|decies))?"
     r")"
-    r"\s*(?P<sep>(?:\.-|:|\.|—|–|-))?"
-    r"(?:\s+(?P<rest>.*))?$"
+    r"(?:\s*(?P<sep>\.[-\u2010]|[:.—–-])\s*(?P<rest_sep>.*)|\s+(?P<rest>.*))?$"
 )
 
 # Lignes parasites fréquentes dans les PDF officiels (numéros de page, en-têtes répétitifs)
 NOISE_LINE_PATTERNS: list[re.Pattern[str]] = [
     re.compile(r"^\s*[-–—]?\s*\d{1,4}\s*[-–—]?\s*$"),
     re.compile(r"^\s*page\s+\d+(?:\s*/\s*\d+|\s+sur\s+\d+)?\s*$", re.IGNORECASE),
-    re.compile(r"^\s*journal\s+officiel\s+de\s+la\s+r[ée]publique\s+togolaise\b.*$", re.IGNORECASE),
+    re.compile(r"^.*journal\s+officiel\s+de\s+la\s+r[ée]publique\s+togolaise\b.*$", re.IGNORECASE),
+    re.compile(r"^\s*www\.droit[-\u2010]afrique\.com\b.*$", re.IGNORECASE),
+    re.compile(r"^\s*code\s+foncier\s+et\s+domanial\s+\d+\s*$", re.IGNORECASE),
 ]
 
 SUPPORTED_EXTENSIONS = {".pdf", ".txt", ".md"}
@@ -154,6 +167,7 @@ def clean_page_text(raw_text: str) -> str:
     # Normalise les fins de ligne et les espaces insécables
     text = raw_text.replace("\r\n", "\n").replace("\r", "\n")
     text = text.replace("\u00a0", " ").replace("\u2009", " ").replace("\u202f", " ")
+    text = text.replace("\u2010", "-").replace("\ufffd", "-")
     text = text.replace("\u00ad", "")  # soft hyphen invisible
 
     # Recolle les mots coupés en fin de ligne par un tiret de césure PDF (ex: "obli-\ngation")
@@ -199,7 +213,7 @@ def is_likely_heading_subtitle(line: str) -> bool:
 def is_valid_article_header(match: re.Match[str]) -> bool:
     """Évite les faux positifs sur les renvois en début de ligne (ex: 'Article 12 du présent Code...')."""
     sep = match.group("sep")
-    rest = (match.group("rest") or "").strip()
+    rest = ((match.group("rest_sep") if sep else match.group("rest")) or "").strip()
     if not rest:
         return True
     if sep:
@@ -305,7 +319,8 @@ def parse_articles(pages: list[RawPage]) -> list[ExtractedArticle]:
         art_match = ARTICLE_HEADER_RE.match(line)
         if art_match and is_valid_article_header(art_match):
             number = normalize_article_number(art_match.group("number"))
-            rest = (art_match.group("rest") or "").strip()
+            sep = art_match.group("sep")
+            rest = ((art_match.group("rest_sep") if sep else art_match.group("rest")) or "").strip()
 
             flush_current_article()
 
@@ -470,19 +485,35 @@ def infer_document_metadata(
     is_test = bool(override.get("is_test_fixture", file_path.stem.lower().startswith("exemple_")))
 
     doc_id = override.get("document_id", f"{jurisdiction.value.lower()}__{slugify(file_path.stem)}")
+    raw_register = override.get("sources_register")
+    sources_register = (
+        SourcesRegisterRecord.model_validate(raw_register)
+        if isinstance(raw_register, dict)
+        else None
+    )
+
+    default_domain = "affaires" if jurisdiction == Jurisdiction.OHADA else "autre"
 
     return DocumentMetadata(
         document_id=doc_id,
         title=title,
         short_title=short_title,
         jurisdiction=jurisdiction,
+        domain=override.get("domain", default_domain),
+        module=override.get("module", "legislation"),
         norm_type=override.get("norm_type", default_norm_type),
         hierarchy_rank=int(override.get("hierarchy_rank", default_rank)),
         adoption_date=override.get("adoption_date"),
+        effective_date=override.get("effective_date"),
+        status=override.get("status", "en_vigueur"),
+        version_label=override.get("version_label", "v1"),
+        access_mode=override.get("access_mode", "full_text"),
+        is_active=bool(override.get("is_active", True)),
         reference_number=override.get("reference_number"),
         source_file=rel_path,
         source_url=override.get("source_url"),
         is_test_fixture=is_test,
+        sources_register=sources_register,
     )
 
 

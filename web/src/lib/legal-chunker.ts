@@ -4,9 +4,11 @@ export interface StructuralContext {
   livre: string | null;
   partie: string | null;
   titre: string | null;
+  sous_titre: string | null;
   chapitre: string | null;
   section: string | null;
   sous_section: string | null;
+  paragraphe: string | null;
 }
 
 export interface IngestDocumentInput {
@@ -61,9 +63,11 @@ const HIERARCHY_ORDER: HierarchyKey[] = [
   "livre",
   "partie",
   "titre",
+  "sous_titre",
   "chapitre",
   "section",
   "sous_section",
+  "paragraphe",
 ];
 
 const HEADING_PATTERNS: Array<[HierarchyKey, RegExp]> = [
@@ -72,19 +76,23 @@ const HEADING_PATTERNS: Array<[HierarchyKey, RegExp]> = [
     "partie",
     /^((?:PREMI[ÈE]RE|DEUXI[ÈE]ME|TROISI[ÈE]ME|QUATRI[ÈE]ME)?\s*PARTIE\b.*)$/i,
   ],
+  ["sous_titre", /^(SOUS[-‐]TITRE\s+(?:PREMIER|UNIQUE|[IVXLCDM]+|\d+)\b.*)$/i],
   ["titre", /^(TITRE\s+(?:PREMIER|PR[ÉE]LIMINAIRE|[IVXLCDM]+|\d+)\b.*)$/i],
-  ["chapitre", /^(CHAPITRE\s+(?:PREMIER|UNIQUE|[IVXLCDM]+|\d+)\b.*)$/i],
-  ["sous_section", /^(SOUS-SECTION\s+(?:PREMI[ÈE]RE|UNIQUE|[IVXLCDM]+|\d+)\b.*)$/i],
-  ["section", /^(SECTION\s+(?:PREMI[ÈE]RE|UNIQUE|[IVXLCDM]+|\d+)\b.*)$/i],
+  ["chapitre", /^(CHAPITRE\s+(?:PREMIER|UNIQUE|1ER|[IVXLCDM]+|\d+)\b.*)$/i],
+  ["sous_section", /^(SOUS[-‐]SECTION\s+(?:PREMI[ÈE]RE|UNIQUE|1[ÈE]RE|[IVXLCDM]+|\d+)\b.*)$/i],
+  ["section", /^(SECTION\s+(?:PREMI[ÈE]RE|UNIQUE|1[ÈE]RE|[IVXLCDM]+|\d+)\b.*)$/i],
+  ["paragraphe", /^(PARAGRAPHE\s+(?:PREMIER|UNIQUE|[IVXLCDM]+|\d+)\b.*)$/i],
 ];
 
 const ARTICLE_HEADER_RE =
-  /^(Article|ARTICLE|Art\.)\s+(premier|PREMIER|(?:[LRD]\.?\s*)?\d+(?:er|ère|eme|ème)?(?:[-.]\d+)*(?:\s*(?:bis|ter|quater|quinquies|sexies|septies|octies|nonies|decies))?)\s*(\.-|:|\.|—|–|-)?(?:\s+(.*))?$/;
+  /^(?:(Article|ARTICLE)\s+|(Art\.)\s*)(premier|PREMIER|(?:[LRD]\.?\s*)?\d+(?:er|ère|eme|ème)?(?:[-.]\d+)*(?:\s*(?:bis|ter|quater|quinquies|sexies|septies|octies|nonies|decies))?)(?:\s*(\.[-‐]|[:.—–-])\s*(.*)|\s+(.*))?$/;
 
 const NOISE_LINE_PATTERNS: RegExp[] = [
   /^\s*[-–—]?\s*\d{1,4}\s*[-–—]?\s*$/,
   /^\s*page\s+\d+(?:\s*\/\s*\d+|\s+sur\s+\d+)?\s*$/i,
-  /^\s*journal\s+officiel\s+de\s+la\s+r[ée]publique\s+togolaise\b.*$/i,
+  /^.*journal\s+officiel\s+de\s+la\s+r[ée]publique\s+togolaise\b.*$/i,
+  /^\s*www\.droit[-‐]afrique\.com\b.*$/i,
+  /^\s*code\s+foncier\s+et\s+domanial\s+\d+\s*$/i,
 ];
 
 export function slugify(value: string): string {
@@ -108,6 +116,7 @@ function cleanPageText(rawText: string): string {
     .replace(/\r\n/g, "\n")
     .replace(/\r/g, "\n")
     .replace(/[\u00a0\u2009\u202f]/g, " ")
+    .replace(/[\u2010\ufffd]/g, "-")
     .replace(/\u00ad/g, "");
 
   text = text.replace(
@@ -257,9 +266,11 @@ export function chunkLegalDocument(
     livre: null,
     partie: null,
     titre: null,
+    sous_titre: null,
     chapitre: null,
     section: null,
     sous_section: null,
+    paragraphe: null,
   };
 
   interface Extracted {
@@ -352,11 +363,11 @@ export function chunkLegalDocument(
 
     const artMatch = line.match(ARTICLE_HEADER_RE);
     if (artMatch) {
-      const sep = artMatch[3];
-      const rest = (artMatch[4] ?? "").trim();
+      const sep = artMatch[4];
+      const rest = (sep ? (artMatch[5] ?? "") : (artMatch[6] ?? "")).trim();
       if (isValidArticleHeader(sep, rest)) {
         flush();
-        const num = normalizeArticleNumber(artMatch[2]);
+        const num = normalizeArticleNumber(artMatch[3]);
         currentNumber = num;
         currentLabel = `Article ${num}`;
         currentContext = { ...contextState };
