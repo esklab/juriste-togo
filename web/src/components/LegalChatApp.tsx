@@ -5,9 +5,11 @@ import Link from "next/link";
 import {
   AlertCircle,
   BookOpen,
+  FileSearch,
   History,
   Info,
   Loader2,
+  LogIn,
   MessageSquare,
   Pencil,
   Plus,
@@ -17,6 +19,7 @@ import {
   Shield,
   Sparkles,
   Trash2,
+  UserCircle,
   X,
 } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase-browser";
@@ -29,6 +32,16 @@ import {
 } from "@/lib/types";
 import { ChatMessageBubble, type UiChatMessage } from "./ChatMessageBubble";
 import { SourcesPanel } from "./SourcesPanel";
+import { ThemeToggle } from "./ThemeToggle";
+
+interface QuotaInfo {
+  planName: string;
+  usedToday: number;
+  dailyLimit: number;
+  remaining: number;
+  canExportPdf: boolean;
+  isVisitor: boolean;
+}
 
 interface HealthState {
   status: string;
@@ -61,8 +74,9 @@ export function LegalChatApp({ initialQuery }: { initialQuery?: string }) {
   const [error, setError] = useState<string | null>(null);
   const [health, setHealth] = useState<HealthState | null>(null);
 
-  // Session & Historique F5
+  // Session, Quota F8 & Historique F5
   const [accessToken, setAccessToken] = useState<string | null>(null);
+  const [quota, setQuota] = useState<QuotaInfo | null>(null);
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(
     null
@@ -93,6 +107,20 @@ export function LegalChatApp({ initialQuery }: { initialQuery?: string }) {
     }
   }, []);
 
+  const loadQuota = useCallback(async (token: string | null) => {
+    try {
+      const headers: Record<string, string> = {};
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const res = await fetch("/api/quota", { headers });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.quota) setQuota(data.quota as QuotaInfo);
+      }
+    } catch {
+      // Ignore
+    }
+  }, []);
+
   useEffect(() => {
     fetch("/api/health")
       .then((res) => res.json())
@@ -104,12 +132,13 @@ export function LegalChatApp({ initialQuery }: { initialQuery?: string }) {
       supabase.auth.getSession().then(({ data }) => {
         const token = data.session?.access_token ?? null;
         setAccessToken(token);
+        void loadQuota(token);
         if (token) void loadConversations(token);
       });
     } catch {
-      // Ignore si variables publiques absentes
+      void loadQuota(null);
     }
-  }, [loadConversations]);
+  }, [loadConversations, loadQuota]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -334,6 +363,7 @@ export function LegalChatApp({ initialQuery }: { initialQuery?: string }) {
                 setActiveConversationId(convId);
                 if (accessToken) void loadConversations(accessToken);
               }
+              void loadQuota(accessToken);
             } else if (event.type === "error") {
               throw new Error(String(event.error ?? "Erreur de génération."));
             }
@@ -438,22 +468,42 @@ export function LegalChatApp({ initialQuery }: { initialQuery?: string }) {
             </div>
           )}
 
+          {quota && (
+            <Link
+              href="/tarifs"
+              className="hidden items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:border-emerald-400 xl:inline-flex"
+              title={`Plan actif : ${quota.planName}`}
+            >
+              {quota.remaining}/{quota.dailyLimit} q. restantes
+            </Link>
+          )}
+
+          <Link
+            href="/verifier"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          >
+            <FileSearch className="h-3.5 w-3.5 text-emerald-700" />
+            <span className="hidden md:inline">Vérifier doc</span>
+          </Link>
+
           <Link
             href="/recherche"
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
           >
             <Search className="h-3.5 w-3.5 text-emerald-700" />
-            <span className="hidden sm:inline">Recherche textes</span>
+            <span className="hidden sm:inline">Textes</span>
           </Link>
 
           <button
             type="button"
             onClick={handleNewConversation}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            title="Nouvelle conversation"
           >
             <Plus className="h-3.5 w-3.5" />
-            <span className="hidden md:inline">Nouveau</span>
           </button>
+
+          <ThemeToggle />
 
           <button
             type="button"
@@ -464,12 +514,30 @@ export function LegalChatApp({ initialQuery }: { initialQuery?: string }) {
             ({activeAssistantMessage?.sources?.length ?? 0})
           </button>
 
+          {accessToken ? (
+            <Link
+              href="/compte"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <UserCircle className="h-3.5 w-3.5 text-emerald-700" />
+              <span className="hidden md:inline">Compte</span>
+            </Link>
+          ) : (
+            <Link
+              href="/connexion"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
+            >
+              <LogIn className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Connexion</span>
+            </Link>
+          )}
+
           <Link
             href="/admin"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
+            title="Espace Administrateur"
           >
             <Shield className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Admin</span>
           </Link>
         </div>
       </header>
@@ -653,6 +721,7 @@ export function LegalChatApp({ initialQuery }: { initialQuery?: string }) {
                       key={msg.id}
                       message={msg}
                       accessToken={accessToken}
+                      canExportPdf={Boolean(quota?.canExportPdf)}
                       isSelectedForSources={activeAssistantMessage?.id === msg.id}
                       onSelectMessage={() => {
                         if (msg.role === "assistant") {
@@ -710,6 +779,24 @@ export function LegalChatApp({ initialQuery }: { initialQuery?: string }) {
                     )}
                     <span className="hidden sm:inline">Rechercher</span>
                   </button>
+                </div>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+                  <span>
+                    {quota
+                      ? `${quota.planName} · ${quota.remaining}/${quota.dailyLimit} question(s) restante(s) aujourd'hui`
+                      : "Baolex · OHADA & Droit togolais"}
+                  </span>
+                  <div className="flex items-center gap-3">
+                    <Link href="/tarifs" className="hover:text-slate-700 hover:underline">
+                      Tarifs
+                    </Link>
+                    <Link href="/a-propos" className="hover:text-slate-700 hover:underline">
+                      À propos
+                    </Link>
+                    <Link href="/mentions-legales" className="hover:text-slate-700 hover:underline">
+                      CGU &amp; Confidentialité
+                    </Link>
+                  </div>
                 </div>
               </form>
             </div>

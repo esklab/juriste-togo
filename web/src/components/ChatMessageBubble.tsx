@@ -1,16 +1,23 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import Link from "next/link";
 import {
   AlertTriangle,
   BookMarked,
   Check,
+  Copy,
+  FileDown,
   Loader2,
   ShieldCheck,
   ThumbsDown,
   ThumbsUp,
   User,
 } from "lucide-react";
+import {
+  exportSourcedAnswerToPdf,
+  formatSourcedAnswerForCopy,
+} from "@/lib/export-answer";
 import type { LegalSourceArticle } from "@/lib/types";
 
 export interface UiChatMessage {
@@ -30,6 +37,7 @@ interface ChatMessageBubbleProps {
   message: UiChatMessage;
   isSelectedForSources: boolean;
   accessToken?: string | null;
+  canExportPdf?: boolean;
   onSelectMessage: () => void;
   onClickSourceTag: (tag: string) => void;
 }
@@ -78,6 +86,7 @@ export function ChatMessageBubble({
   message,
   isSelectedForSources,
   accessToken,
+  canExportPdf = false,
   onSelectMessage,
   onClickSourceTag,
 }: ChatMessageBubbleProps) {
@@ -89,6 +98,7 @@ export function ChatMessageBubble({
   const [submittedRating, setSubmittedRating] = useState<
     "useful" | "incorrect" | null
   >(null);
+  const [copiedAnswer, setCopiedAnswer] = useState(false);
 
   if (message.role === "user") {
     return (
@@ -266,7 +276,7 @@ export function ChatMessageBubble({
             </div>
           )}
 
-          {/* F7 : Retours qualité (Utile / Incorrect + commentaire) */}
+          {/* F7 : Retours qualité + F13 : Copier / Exporter PDF */}
           <div
             onClick={(e) => e.stopPropagation()}
             className="flex flex-wrap items-center justify-between gap-2"
@@ -311,6 +321,68 @@ export function ChatMessageBubble({
                 </button>
               </div>
             )}
+
+            {/* F13 : Copier ou Exporter PDF avec citations */}
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    const txt = formatSourcedAnswerForCopy(
+                      message.questionText ?? "",
+                      message.content,
+                      sources,
+                      citedTags
+                    );
+                    await navigator.clipboard.writeText(txt);
+                    setCopiedAnswer(true);
+                    setTimeout(() => setCopiedAnswer(false), 2000);
+                  } catch {
+                    // Ignore
+                  }
+                }}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-50"
+              >
+                {copiedAnswer ? (
+                  <>
+                    <Check className="h-3 w-3 text-emerald-600" />
+                    Copié
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3 w-3" />
+                    Copier
+                  </>
+                )}
+              </button>
+
+              {canExportPdf ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    exportSourcedAnswerToPdf(
+                      message.questionText ?? "",
+                      message.content,
+                      sources,
+                      citedTags
+                    )
+                  }
+                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100"
+                >
+                  <FileDown className="h-3 w-3" />
+                  PDF
+                </button>
+              ) : (
+                <Link
+                  href="/tarifs"
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-medium text-slate-400 hover:text-slate-700"
+                  title="L'export PDF sourcé est inclus dans les plans Étudiant et Pro"
+                >
+                  <FileDown className="h-3 w-3" />
+                  PDF (Pro)
+                </Link>
+              )}
+            </div>
           </div>
 
           {pendingRating && !submittedRating && (

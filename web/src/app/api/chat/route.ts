@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getOptionalAuthUser } from "@/lib/auth-user";
+import { checkUserQuota, recordVisitorUsage } from "@/lib/quotas";
 import { createLegalRagStream, runLegalRagPipeline } from "@/lib/rag";
 
 export const runtime = "nodejs";
@@ -50,6 +51,23 @@ export async function POST(request: Request) {
     }
 
     const user = await getOptionalAuthUser(request);
+
+    // F8 : vérification du quota quotidien en base (visiteur ou plan actif)
+    const quota = await checkUserQuota(request, user, "chat");
+    if (!quota.allowed) {
+      return NextResponse.json(
+        {
+          error: quota.reason,
+          quota,
+          upgradeUrl: "/tarifs",
+        },
+        { status: 429 }
+      );
+    }
+
+    if (!user) {
+      void recordVisitorUsage(request, "chat");
+    }
 
     // Mode streaming temps réel (F2) par défaut si stream === true
     if (parsed.data.stream) {
